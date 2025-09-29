@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>中国高校公共体育课多维度体能成绩计算器</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: "Microsoft YaHei", Arial, sans-serif;
+      background: url('https://images.unsplash.com/photo-1521412644187-c49fa049e84d?auto=format&fit=crop&w=1350&q=80') no-repeat center center fixed;
+      background-size: cover;
+    }
+    .overlay {
+      background: rgba(255, 255, 255, 0.88);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px;
+    }
+    h1 {
+      font-size: 28px;
+      margin-bottom: 25px;
+      text-align: center;
+      color: #2c3e50;
+    }
+    .card {
+      background: #fff;
+      padding: 20px 30px;
+      border-radius: 12px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+      width: 820px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+    }
+    th, td {
+      border: 1px solid #dee2e6;
+      padding: 10px;
+      text-align: center;
+      font-size: 15px;
+    }
+    th {
+      background: #f1f5f9;
+    }
+    input[type="number"], select {
+      width: 90%;
+      padding: 6px;
+      font-size: 14px;
+      text-align: center;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+    }
+    .btn {
+      display: inline-block;
+      margin-top: 16px;
+      padding: 10px 24px;
+      background: #2f9e44;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 15px;
+    }
+    .btn:hover { background: #238636; }
+    .note {
+      margin-top: 12px;
+      color: #555;
+      font-size: 13px;
+      text-align: center;
+    }
+    .error { color: #c0392b; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="overlay">
+    <h1>中国高校公共体育课多维度体能成绩计算器</h1>
+
+    <div class="card">
+      <table id="scoreTable">
+        <thead>
+          <tr>
+            <th style="width:15%">性别</th>
+            <th style="width:25%">项目</th>
+            <th style="width:15%">前测</th>
+            <th style="width:15%">后测</th>
+            <th style="width:20%">最终成绩</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody">
+          <!-- 表格行将由 JS 自动填充 -->
+        </tbody>
+      </table>
+
+      <div style="text-align:center;">
+        <button class="btn" onclick="calculate()">计算最终成绩</button>
+      </div>
+
+      <div class="note">
+        说明：根据前测与后测，使用标准公式计算最终成绩。<br>
+        若出现错误提示，请检查输入值（避免分母为 0）。
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const maleProjects = ["50米", "立定跳远", "1000米", "引体向上"];
+    const femaleProjects = ["50米", "立定跳远", "800米", "仰卧起坐"];
+
+    function createRows(gender) {
+      const tbody = document.getElementById("tableBody");
+      tbody.innerHTML = "";
+
+      const projects = gender === "男" ? maleProjects : femaleProjects;
+
+      projects.forEach(p => {
+        const row = document.createElement("tr");
+
+        // 性别选择框
+        const genderCell = document.createElement("td");
+        const genderSelect = document.createElement("select");
+        ["男", "女"].forEach(opt => {
+          const option = document.createElement("option");
+          option.value = opt;
+          option.textContent = opt;
+          if (opt === gender) option.selected = true;
+          genderSelect.appendChild(option);
+        });
+        genderSelect.onchange = () => createRows(genderSelect.value);
+        genderCell.appendChild(genderSelect);
+
+        // 项目
+        const projectCell = document.createElement("td");
+        projectCell.textContent = p;
+
+        // 前测
+        const preCell = document.createElement("td");
+        preCell.innerHTML = '<input type="number" step="any" placeholder="前测">';
+
+        // 后测
+        const postCell = document.createElement("td");
+        postCell.innerHTML = '<input type="number" step="any" placeholder="后测">';
+
+        // 最终成绩
+        const resultCell = document.createElement("td");
+        resultCell.className = "result";
+        resultCell.textContent = "-";
+
+        row.appendChild(genderCell);
+        row.appendChild(projectCell);
+        row.appendChild(preCell);
+        row.appendChild(postCell);
+        row.appendChild(resultCell);
+
+        tbody.appendChild(row);
+      });
+    }
+
+    function calcFinalFromFormula(pre, post) {
+      if (isNaN(pre) || isNaN(post)) return { ok: false, msg: "输入不完整" };
+
+      const ratio = pre / 100;
+      const factor = 0.05 + 0.1 * Math.pow(ratio, 2);
+
+      const term1 = factor * Math.pow(100 * ratio, 2); // factor * pre^2
+      const denom = 100 - pre;
+      if (denom === 0) return { ok: false, msg: "分母为0" };
+
+      const term2 = factor * Math.pow(100 * (post - pre) / denom, 2);
+
+      return { ok: true, value: post + term1 + term2 };
+    }
+
+    function calculate() {
+      const rows = document.querySelectorAll("#tableBody tr");
+      rows.forEach(row => {
+        const pre = parseFloat(row.cells[2].querySelector("input").value);
+        const post = parseFloat(row.cells[3].querySelector("input").value);
+        const resCell = row.querySelector(".result");
+
+        const result = calcFinalFromFormula(pre, post);
+        if (!result.ok) {
+          resCell.innerHTML = `<span class="error">${result.msg}</span>`;
+        } else {
+          resCell.textContent = result.value.toFixed(2);
+        }
+      });
+    }
+
+    // 默认性别：男
+    createRows("男");
+  </script>
+</body>
+</html>
